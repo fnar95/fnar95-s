@@ -67,14 +67,15 @@ else if(b.id=="adds"){const l=$("#names").value.split("\n").map(x=>x.trim()).fil
 else return;save();draw()});
 document.addEventListener("change",e=>{const d=e.target.dataset;if(!d.f)return;const s=C[cls].st[d.i].s,max=+e.target.max;
 if(e.target.value==="")delete s[d.f];else s[d.f]=Math.max(0,Math.min(max,+e.target.value||0));save();draw()});
-const clean=t=>String(t).normalize("NFKC").replace(/[^\u0621-\u0652 ]/g," ").replace(/\s+/g," ").trim();
-const isName=t=>t.includes(" ")&&t.length<60&&!/اسم|الطالب|سجل|المجموع|مدرسة|وزارة|الصف|المملكة|التعليم|المادة|المعلم|الإدارة|إدارة/.test(t);
+const clean=t=>String(t).normalize("NFKC").replace(/[^\u0621-\u064A\u0671\u067E\u0686\u0698\u06A4\u06A9\u06AF\u06CC\u064B-\u0652 ]/g," ").replace(/\s+/g," ").trim();
+const STOP=new Set(["اسم","الاسم","اسماء","أسماء","الأسماء","الطالب","الطالبة","الطلاب","سجل","المجموع","مدرسة","وزارة","الصف","الفصل","المملكة","التعليم","المادة","المعلم","الإدارة","إدارة","م","الدرجة","الدرجات"]);
+let skipped=[];const isName=t=>{const w=t.split(" ");return w.length>=2&&t.length<60&&!w.some(x=>STOP.has(x))};
 async function readNames(f){const out=[],buf=await f.arrayBuffer();
 if(/\.pdf$/i.test(f.name)){const doc=await pdfjsLib.getDocument({data:buf}).promise;for(let p=1;p<=doc.numPages;p++){const lines={};(await(await doc.getPage(p)).getTextContent()).items.forEach(t=>{const y=Math.round(t.transform[5]/4);(lines[y]=lines[y]||[]).push(t)});
 Object.keys(lines).sort((a,b)=>b-a).forEach(y=>out.push(lines[y].sort((a,b)=>b.transform[4]-a.transform[4]).map(t=>t.str).join(" ")))}}
 else{const wb=XLSX.read(buf);wb.SheetNames.forEach(s=>XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1}).forEach(r=>out.push(...r)))}
-return out.map(clean).filter(isName)}
-$("#file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const l=await readNames(f);$("#names").value=l.join("\n");say(l.length?"قرأت "+l.length+" اسماً؛ راجعها ثم اضغط إضافة.":"ما قدرت أقرأ أسماء من الملف؛ الصقها يدوياً.")}catch(x){say("تعذرت قراءة الملف.")}e.target.value=""};
+const c=out.map(clean).filter(Boolean);skipped=c.filter(t=>!isName(t));return c.filter(isName)}
+$("#file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const l=await readNames(f);$("#names").value=l.join("\n");say((l.length?"قرأت "+l.length+" اسماً؛ راجعها ثم اضغط إضافة.":"ما قدرت أقرأ أسماء من الملف؛ الصقها يدوياً.")+(skipped.length?" تجاهلت: "+skipped.slice(0,8).join(" | "):""))}catch(x){say("تعذرت قراءة الملف.")}e.target.value=""};
 $("#q").oninput=draw;
 const W="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 function put(tc,v){const x=tc.ownerDocument,p=tc.getElementsByTagNameNS(W,"p")[0],r=x.createElementNS(W,"w:r"),pr=p.getElementsByTagNameNS(W,"rPr")[0];if(pr)r.appendChild(pr.cloneNode(true));const t=x.createElementNS(W,"w:t");t.textContent=v;r.appendChild(t);p.appendChild(r)}
